@@ -220,5 +220,71 @@ describe Garnet::Building do
       parsed_doc.stories.first.rows.should eq(["CIIC", "PPPP"])
       parsed_doc.openings.first.awning?.should be_true
     end
+
+    it "tiles wide props cleanly without aspect distortion and evaluates sizing consistency" do
+      theme = B::BuildingTheme.new(
+        name: "coastal_tiled",
+        props: {
+          "opening:door"     => [B::PropRule.new("door.glb", fit_width: true, fit_height: true, nominal_width: 1.35_f32, nominal_height: 2.1_f32, max_aspect_distortion: 1.2_f32)],
+          "porch:awning"     => [B::PropRule.new("awning.glb", fit_width: true, uniform_scale: true, tile_width: true, nominal_width: 2.2_f32, nominal_height: 0.9_f32)],
+          "dress:garland"    => [B::PropRule.new("garland.glb", fit_width: true, uniform_scale: true, tile_width: true, nominal_width: 2.0_f32, nominal_height: 0.72_f32)],
+          "stair:balustrade" => [B::PropRule.new("balustrade.glb", uniform_scale: true, nominal_width: 0.5_f32, nominal_height: 1.35_f32, scale: 1.4_f32)],
+        }
+      )
+      doc = B::BuildingDocument.new(
+        name: "stilt_hut",
+        seed: 42_u64,
+        base_elevation: 1.75_f32,
+        foundation: B::FoundationStyle::WaterStilts,
+        porch_awning: true,
+        porch_brow: true,
+        shell_garland: true,
+        stories: [
+          B::StorySpec.new(rows: ["CIIC", "IIII", "KPPK"]),
+        ],
+        openings: [
+          B::OpeningSpec.new(story: 0, side: "south", along: 0.5_f32, kind: B::OpeningKind::Door, width: 1.35_f32, height: 2.1_f32),
+        ],
+        stairs: [
+          B::StairSpec.new(x: 0_f32, z: 3.3_f32, facing: "south", width: 2.4_f32, from_story: 0, style: B::StairStyle::Grand),
+        ]
+      )
+
+      # Deep seabed below water_y = -0.32 should not drag balustrades underwater
+      built = B::BuildingSolver.build(doc, theme, height_sampler: ->(_x : Float32, _z : Float32) { -2.2_f32 }, water_y: -0.32_f32)
+      garlands = built.props.select { |prop| prop.tag == "dress:garland" }
+      garlands.size.should be >= 2
+      garlands.all? { |prop| prop.xy_aspect_distortion <= 1.01_f32 }.should be_true
+
+      awnings = built.props.select { |prop| prop.tag == "porch:awning" }
+      awnings.size.should be >= 2
+      awnings.all? { |prop| prop.xy_aspect_distortion <= 1.01_f32 }.should be_true
+
+      balustrades = built.props.select { |prop| prop.tag == "stair:balustrade" }
+      balustrades.size.should eq(2)
+      balustrades.all? { |prop| prop.position.y >= -0.45_f32 }.should be_true
+
+      bounds = {
+        "door.glb"       => B::MeshBoundsMeters.new(1.35_f32, 2.1_f32, 0.32_f32),
+        "awning.glb"     => B::MeshBoundsMeters.new(2.2_f32, 0.9_f32, 1.1_f32),
+        "garland.glb"    => B::MeshBoundsMeters.new(2.0_f32, 0.72_f32, 0.23_f32, min_y: -0.72_f32, max_y: 0_f32),
+        "balustrade.glb" => B::MeshBoundsMeters.new(0.5_f32, 1.35_f32, 1.57_f32),
+      }
+      spec = B::ConceptProportionSpec.new(
+        name: "stilt_hut",
+        building_aspect_wh_min: 0.75_f32,
+        building_aspect_wh_max: 1.35_f32,
+        max_aspect_distortion: 1.2_f32,
+        parts: {
+          "opening:door"  => B::PartProportionRule.new(width_ratio_min: 0.08_f32, width_ratio_max: 0.22_f32, height_ratio_min: 0.14_f32, height_ratio_max: 0.30_f32),
+          "dress:garland" => B::PartProportionRule.new(width_ratio_min: 0.45_f32, width_ratio_max: 0.90_f32, aggregate_tiled_span: true),
+        }
+      )
+      report = B::SizingEval.evaluate(built, spec, bounds, water_y: -0.32_f32)
+      report.passed?.should be_true
+      report.clamp_hits.should eq(0)
+      report.underwater_violations.should eq(0)
+      report.max_aspect_distortion.should be <= 1.2_f32
+    end
   end
 end

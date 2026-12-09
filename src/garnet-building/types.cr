@@ -323,6 +323,7 @@ module Garnet::Building
     getter socket_id : String
     getter tag : String
     getter cull_distance : Float32
+    getter? clamped : Bool
 
     def initialize(
       @asset : String,
@@ -332,8 +333,18 @@ module Garnet::Building
       @socket_id : String,
       @tag : String,
       @cull_distance : Float32 = 90_f32,
+      @clamped : Bool = false,
     )
       @transform = Garnet::Math::Mat4.translation(@position).rotate_y(@rotation_y).scale(@scale)
+    end
+
+    # Maximum non-uniform stretch ratio across the placed XY axes (`>= 1.0`).
+    def xy_aspect_distortion : Float32
+      ax = @scale.x.abs
+      ay = @scale.y.abs
+      lo = ::Math.min(ax, ay)
+      return 1_f32 if lo <= 1e-6_f32
+      (::Math.max(ax, ay) / lo).to_f32
     end
   end
 

@@ -165,9 +165,10 @@ module Garnet::Building
       floor_mesh : MeshBuilder,
       sockets : Array(PropSocket),
       height_sampler : Proc(Float32, Float32, Float32)?,
+      water_y : Float32? = nil,
     ) : Nil
       doc.stairs.each_with_index do |stair, idx|
-        build_single_stair(stair, idx, doc, theme, floor_mesh, sockets, height_sampler)
+        build_single_stair(stair, idx, doc, theme, floor_mesh, sockets, height_sampler, water_y)
       end
     end
 
@@ -362,6 +363,24 @@ module Garnet::Building
         end
       end
 
+      emit_front_porch_ornaments(edge, e_idx, loop_idx, y_floor, story_height, doc, n3, t3, sockets)
+    end
+
+    private def self.emit_front_porch_ornaments(
+      edge : BoundaryEdge,
+      e_idx : Int32,
+      loop_idx : Int32,
+      y_floor : Float32,
+      story_height : Float32,
+      doc : BuildingDocument,
+      n3 : Garnet::Math::Vec3,
+      t3 : Garnet::Math::Vec3,
+      sockets : Array(PropSocket),
+    ) : Nil
+      len = edge.length
+      mid = edge.midpoint
+      brow = doc.porch_brow?
+
       # 5. Draped turquoise woven-cloth & carved-timber porch entrance valance
       if doc.porch_valance?
         v_pos = Garnet::Math::Vec3.new(mid.x + edge.normal.x * 0.08_f32, y_floor + story_height - 0.12_f32, mid.z + edge.normal.z * 0.08_f32)
@@ -375,28 +394,31 @@ module Garnet::Building
 
       # 6. Hand-dyed woven cloth / yarn drying bundles hanging under cottage porch eaves
       if doc.dyed_textiles?
+        tx_out = brow ? 0.88_f32 : 0.14_f32
+        tx_y = brow ? (y_floor + story_height - 0.42_f32) : (y_floor + story_height - 0.16_f32)
         {0.22_f32, 0.78_f32}.each_with_index do |frac, tx_idx|
           pt = edge.start_pt.lerp(edge.end_pt, frac)
-          tx_pos = Garnet::Math::Vec3.new(pt.x + edge.normal.x * 0.14_f32, y_floor + story_height - 0.16_f32, pt.z + edge.normal.z * 0.14_f32)
+          tx_pos = Garnet::Math::Vec3.new(pt.x + edge.normal.x * tx_out, tx_y, pt.z + edge.normal.z * tx_out)
           sockets << PropSocket.new(
             id: "s0_l#{loop_idx}_pe#{e_idx}_textiles#{tx_idx}",
             tag: "dress:textiles",
             position: tx_pos,
-            normal: n3, tangent: t3, width: 1.35_f32, height: 0.95_f32, depth: 0.28_f32, story: 0
+            normal: n3, tangent: t3, width: 1.55_f32, height: 1.15_f32, depth: 0.30_f32, story: 0
           )
         end
       end
 
       # 7. Coastal woven-net & shell swag garland draped across front porch eave
-      if doc.shell_garland?
-        g_pos = Garnet::Math::Vec3.new(mid.x + edge.normal.x * 0.18_f32, y_floor + story_height - 0.14_f32, mid.z + edge.normal.z * 0.18_f32)
-        sockets << PropSocket.new(
-          id: "s0_l#{loop_idx}_pe#{e_idx}_shell_garland",
-          tag: "dress:garland",
-          position: g_pos,
-          normal: n3, tangent: t3, width: len * 0.82_f32, height: 0.72_f32, depth: 0.28_f32, story: 0
-        )
-      end
+      return unless doc.shell_garland?
+      g_out = brow ? 1.06_f32 : 0.18_f32
+      g_y = brow ? (y_floor + story_height - 0.42_f32) : (y_floor + story_height - 0.14_f32)
+      g_pos = Garnet::Math::Vec3.new(mid.x + edge.normal.x * g_out, g_y, mid.z + edge.normal.z * g_out)
+      sockets << PropSocket.new(
+        id: "s0_l#{loop_idx}_pe#{e_idx}_shell_garland",
+        tag: "dress:garland",
+        position: g_pos,
+        normal: n3, tangent: t3, width: len * 0.92_f32, height: 0.92_f32, depth: 0.28_f32, story: 0
+      )
     end
 
     private def self.emit_porch_thatch_brow(
@@ -459,6 +481,7 @@ module Garnet::Building
       floor_mesh : MeshBuilder,
       sockets : Array(PropSocket),
       height_sampler : Proc(Float32, Float32, Float32)?,
+      water_y : Float32? = nil,
     ) : Nil
       y_top = doc.base_elevation + stair.from_story.to_f32 * theme.story_height
       dir = stair.outward_dir
@@ -492,7 +515,10 @@ module Garnet::Building
       emit_stair_treads(stair, dir, r3, up, f3, y_top, y_bot, steps, step_h, step_d, splat, floor_mesh)
 
       if stair.style.grand? && theme.props.has_key?("stair:balustrade")
-        emit_stair_balustrades(stair, idx, dir, right, f3, r3, y_bot, rise, run, sockets)
+        bal_bot = water_y ? ::Math.max(y_bot, water_y - 0.10_f32) : y_bot
+        bal_rise = ::Math.max(0.45_f32, y_top - bal_bot)
+        bal_run = run * (bal_rise / rise)
+        emit_stair_balustrades(stair, idx, dir, right, f3, r3, bal_bot, bal_rise, bal_run, sockets)
       else
         emit_stair_stringers(stair, dir, right, y_top, y_bot, run, splat, floor_mesh)
       end
@@ -956,12 +982,12 @@ module Garnet::Building
 
         # Optional ornate carved triangular pediment filling the front gable (+Z)
         if doc.gable_pediment? && end_n.z > 0.5_f32
-          ped_pos = gable_world(ctx, r_truss + 0.14_f32 * end_sign, 0_f32, ctx.y_eave + 0.06_f32)
+          ped_pos = gable_world(ctx, r_truss + 0.14_f32 * end_sign, 0_f32, ctx.y_eave + 0.04_f32)
           sockets << PropSocket.new(
             id: "s#{story_index}_gable_pediment_#{end_idx}",
             tag: "roof:gable_pediment",
             position: ped_pos, normal: end_n, tangent: tan_end,
-            width: half_wall * 1.48_f32, height: (peak_y - ctx.y_eave) * 0.88_f32, depth: 0.36_f32, story: story_index
+            width: half_wall * 1.72_f32, height: (peak_y - ctx.y_eave) * 0.94_f32, depth: 0.36_f32, story: story_index
           )
         end
       end

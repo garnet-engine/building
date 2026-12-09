@@ -38,6 +38,11 @@ module Garnet::Building
     property weight : Float32 = 1.0_f32
     property? fit_width : Bool = false
     property? fit_height : Bool = false
+    property? uniform_scale : Bool = false
+    property? tile_width : Bool = false
+    property max_aspect_distortion : Float32 = 0.0_f32
+    property min_scale : Float32 = 0.25_f32
+    property max_scale : Float32 = 6.0_f32
     property nominal_width : Float32 = 1.0_f32
     property nominal_height : Float32 = 1.0_f32
     property nominal_depth : Float32 = 0.5_f32
@@ -52,6 +57,11 @@ module Garnet::Building
       @weight : Float32 = 1.0_f32,
       @fit_width : Bool = false,
       @fit_height : Bool = false,
+      @uniform_scale : Bool = false,
+      @tile_width : Bool = false,
+      @max_aspect_distortion : Float32 = 0.0_f32,
+      @min_scale : Float32 = 0.25_f32,
+      @max_scale : Float32 = 6.0_f32,
       @nominal_width : Float32 = 1.0_f32,
       @nominal_height : Float32 = 1.0_f32,
       @nominal_depth : Float32 = 0.5_f32,

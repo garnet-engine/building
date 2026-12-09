@@ -114,7 +114,7 @@ module Garnet::Building
       end
 
       # 7. Build staircases connecting decks to terrain/docks
-      RoofStairBuilder.build_stairs(doc, theme, floor_builder, sockets, height_sampler)
+      RoofStairBuilder.build_stairs(doc, theme, floor_builder, sockets, height_sampler, water_y)
 
       # 8. Resolve sockets deterministically against theme's prop catalog & doc overrides
       props = resolve_props(sockets, theme, doc, rng)
@@ -137,9 +137,41 @@ module Garnet::Building
       sockets.each do |socket|
         rule = pick_rule_for_socket(socket, theme, doc, rng)
         next unless rule
-        instances << instantiate_prop(socket, rule, rng)
+        instantiate_props_for_socket(socket, rule, rng, instances)
       end
       instances
+    end
+
+    private def self.instantiate_props_for_socket(
+      socket : PropSocket,
+      rule : PropRule,
+      rng : DeterministicRng,
+      instances : Array(PropInstance),
+    ) : Nil
+      if rule.tile_width? && rule.nominal_width > 1e-4_f32 && socket.width > 1e-4_f32
+        tile_w = rule.nominal_width * rule.scale
+        count = ::Math.max(1, (socket.width / tile_w).round.to_i)
+        sub_w = socket.width / count.to_f32
+        count.times do |tile_idx|
+          frac = (tile_idx.to_f32 + 0.5_f32) / count.to_f32 - 0.5_f32
+          sub_pos = socket.position + socket.tangent * (frac * socket.width)
+          sub_socket = PropSocket.new(
+            id: count == 1 ? socket.id : "#{socket.id}_t#{tile_idx}",
+            tag: socket.tag,
+            position: sub_pos,
+            normal: socket.normal,
+            tangent: socket.tangent,
+            width: sub_w,
+            height: socket.height,
+            depth: socket.depth,
+            story: socket.story,
+            preferred_asset: socket.preferred_asset
+          )
+          instances << instantiate_prop(sub_socket, rule, rng)
+        end
+      else
+        instances << instantiate_prop(socket, rule, rng)
+      end
     end
 
     private def self.pick_rule_for_socket(
@@ -164,21 +196,7 @@ module Garnet::Building
       rule : PropRule,
       rng : DeterministicRng,
     ) : PropInstance
-      sx = rule.scale
-      sy = rule.scale
-      sz = rule.scale
-      if rule.fit_width? && rule.nominal_width > 1e-4_f32
-        sx *= (socket.width / rule.nominal_width).clamp(0.45_f32, 2.5_f32)
-      end
-      if rule.fit_height? && rule.nominal_height > 1e-4_f32
-        sy *= (socket.height / rule.nominal_height).clamp(0.45_f32, 2.5_f32)
-      end
-      if rule.scale_jitter > 0_f32
-        jitter = 1_f32 + rng.range(-rule.scale_jitter, rule.scale_jitter)
-        sx *= jitter
-        sy *= jitter
-        sz *= jitter
-      end
+      sx, sy, sz, clamped = compute_prop_scale(socket, rule, rng)
 
       ox = rule.offset[0]? || 0_f32
       oy = rule.offset[1]? || 0_f32
@@ -196,8 +214,89 @@ module Garnet::Building
         scale: Garnet::Math::Vec3.new(sx, sy, sz),
         socket_id: socket.id,
         tag: socket.tag,
-        cull_distance: rule.cull_distance
+        cull_distance: rule.cull_distance,
+        clamped: clamped
       )
+    end
+
+    private def self.compute_prop_scale(
+      socket : PropSocket,
+      rule : PropRule,
+      rng : DeterministicRng,
+    ) : {Float32, Float32, Float32, Bool}
+      fit_x = rule.fit_width? && rule.nominal_width > 1e-4_f32
+      fit_y = rule.fit_height? && rule.nominal_height > 1e-4_f32
+      fx, clamp_x = fit_axis_scale(fit_x, socket.width, rule.nominal_width, rule.min_scale, rule.max_scale)
+      fy, clamp_y = fit_axis_scale(fit_y, socket.height, rule.nominal_height, rule.min_scale, rule.max_scale)
+      sx, sy, sz = apply_scale_policy(rule, fit_x, fit_y, fx, fy)
+
+      if rule.scale_jitter > 0_f32
+        jitter = 1_f32 + rng.range(-rule.scale_jitter, rule.scale_jitter)
+        sx *= jitter
+        sy *= jitter
+        sz *= jitter
+      end
+
+      {sx, sy, sz, clamp_x || clamp_y}
+    end
+
+    private def self.fit_axis_scale(
+      enabled : Bool,
+      target : Float32,
+      nominal : Float32,
+      lo : Float32,
+      hi : Float32,
+    ) : {Float32, Bool}
+      return {1_f32, false} unless enabled
+      raw = target / nominal
+      {raw.clamp(lo, hi), raw < lo || raw > hi}
+    end
+
+    private def self.apply_scale_policy(
+      rule : PropRule,
+      fit_x : Bool,
+      fit_y : Bool,
+      fx : Float32,
+      fy : Float32,
+    ) : {Float32, Float32, Float32}
+      base = rule.scale
+      if rule.uniform_scale?
+        u = if fit_x && fit_y
+              ::Math.min(fx, fy)
+            elsif fit_x
+              fx
+            elsif fit_y
+              fy
+            else
+              1_f32
+            end
+        return {base * u, base * u, base * u}
+      end
+
+      sx = base * fx
+      sy = base * fy
+      if rule.max_aspect_distortion > 1.0_f32
+        sx, sy = clamp_aspect_distortion(sx, sy, rule.max_aspect_distortion, fit_x, fit_y)
+      end
+      sz = (fit_x && fit_y) ? (base * ::Math.sqrt(fx * fy).to_f32) : base
+      {sx, sy, sz}
+    end
+
+    private def self.clamp_aspect_distortion(
+      sx : Float32,
+      sy : Float32,
+      max_ratio : Float32,
+      fit_x : Bool,
+      fit_y : Bool,
+    ) : {Float32, Float32}
+      return {sx, sy} if sx <= 1e-6_f32 || sy <= 1e-6_f32
+      if sx > sy * max_ratio
+        fit_y ? {sy * max_ratio, sy} : {sx, sx / max_ratio}
+      elsif sy > sx * max_ratio
+        fit_x ? {sx, sx * max_ratio} : {sy / max_ratio, sy}
+      else
+        {sx, sy}
+      end
     end
 
     private def self.pick_weighted_rule(rules : Array(PropRule), rng : DeterministicRng) : PropRule
