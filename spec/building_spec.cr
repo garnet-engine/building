@@ -195,7 +195,9 @@ describe Garnet::Building do
       tags.should contain("porch:valance")
       tags.should contain("dress:textiles")
       tags.should contain("dress:garland")
-      built.props.count { |prop| prop.tag == "stair:balustrade" }.should eq(2)
+      balustrades = built.props.select { |prop| prop.tag == "stair:balustrade" }
+      balustrades.size.should eq(2)
+      balustrades.all? { |prop| prop.position.x.abs > 1.2_f32 }.should be_true
       # CrossGableSaddle emits 4 finial sockets (2 main ridge + 2 cross-gable ridge)
       built.props.count { |prop| prop.tag == "roof:finial" }.should eq(4)
     end

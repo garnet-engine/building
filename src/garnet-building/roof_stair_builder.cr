@@ -538,8 +538,8 @@ module Garnet::Building
       run : Float32,
       sockets : Array(PropSocket),
     ) : Nil
-      {-0.5_f32, 0.5_f32}.each_with_index do |side_sign, b_idx|
-        lat = side_sign * (stair.width * 0.5_f32 + 0.12_f32)
+      {-1.0_f32, 1.0_f32}.each_with_index do |side_sign, b_idx|
+        lat = side_sign * (stair.width * 0.5_f32 + 0.16_f32)
         mid_pos = Garnet::Math::Vec3.new(
           stair.x + right.x * lat + dir.x * (run * 0.5_f32),
           y_bot,
