@@ -1,0 +1,16 @@
+name: garnet-building
+version: 0.1.0
+crystal: ">= 1.19.1"
+license: MIT
+description: Dynamic Wang-corner multi-story building construction, planar wall-opening extrusion, architectural splat meshes, and socketed micro-prop composition for Garnet
+
+dependencies:
+  garnet-math:
+    github: garnet-engine/math
+    branch: main
+  garnet-color:
+    github: garnet-engine/color
+    branch: main
+  garnet-graphics:
+    github: garnet-engine/graphics
+    branch: main
