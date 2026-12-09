@@ -167,7 +167,7 @@ module Garnet::Building
             story: socket.story,
             preferred_asset: socket.preferred_asset
           )
-          instances << instantiate_prop(sub_socket, rule, rng)
+          instances << instantiate_prop(sub_socket, rule, rng, tiled: true)
         end
       else
         instances << instantiate_prop(socket, rule, rng)
@@ -195,8 +195,10 @@ module Garnet::Building
       socket : PropSocket,
       rule : PropRule,
       rng : DeterministicRng,
+      *,
+      tiled : Bool = false,
     ) : PropInstance
-      sx, sy, sz, clamped = compute_prop_scale(socket, rule, rng)
+      sx, sy, sz, clamped = compute_prop_scale(socket, rule, rng, tiled: tiled)
 
       ox = rule.offset[0]? || 0_f32
       oy = rule.offset[1]? || 0_f32
@@ -223,12 +225,14 @@ module Garnet::Building
       socket : PropSocket,
       rule : PropRule,
       rng : DeterministicRng,
+      *,
+      tiled : Bool = false,
     ) : {Float32, Float32, Float32, Bool}
       fit_x = rule.fit_width? && rule.nominal_width > 1e-4_f32
       fit_y = rule.fit_height? && rule.nominal_height > 1e-4_f32
       fx, clamp_x = fit_axis_scale(fit_x, socket.width, rule.nominal_width, rule.min_scale, rule.max_scale)
       fy, clamp_y = fit_axis_scale(fit_y, socket.height, rule.nominal_height, rule.min_scale, rule.max_scale)
-      sx, sy, sz = apply_scale_policy(rule, fit_x, fit_y, fx, fy)
+      sx, sy, sz = apply_scale_policy(rule, fit_x, fit_y, fx, fy, tiled: tiled)
 
       if rule.scale_jitter > 0_f32
         jitter = 1_f32 + rng.range(-rule.scale_jitter, rule.scale_jitter)
@@ -258,8 +262,10 @@ module Garnet::Building
       fit_y : Bool,
       fx : Float32,
       fy : Float32,
+      *,
+      tiled : Bool = false,
     ) : {Float32, Float32, Float32}
-      base = rule.scale
+      base = (tiled && fit_x) ? 1_f32 : rule.scale
       if rule.uniform_scale?
         u = if fit_x && fit_y
               ::Math.min(fx, fy)
@@ -278,7 +284,7 @@ module Garnet::Building
       if rule.max_aspect_distortion > 1.0_f32
         sx, sy = clamp_aspect_distortion(sx, sy, rule.max_aspect_distortion, fit_x, fit_y)
       end
-      sz = (fit_x && fit_y) ? (base * ::Math.sqrt(fx * fy).to_f32) : base
+      sz = base
       {sx, sy, sz}
     end
 

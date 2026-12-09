@@ -133,8 +133,9 @@ module Garnet::Building
       rng : DeterministicRng,
     ) : ResolvedOpening?
       kind = is_front_door ? OpeningKind::Door : OpeningKind::Window
-      ow = is_front_door ? 1.25_f32 : (1.05_f32 + rng.range(-0.08_f32, 0.12_f32))
-      oh = is_front_door ? ::Math.min(2.15_f32, story_height - 0.45_f32) : ::Math.min(1.22_f32, story_height - 1.35_f32)
+      story_scale = (story_height / 2.85_f32).clamp(0.95_f32, 1.25_f32)
+      ow = is_front_door ? (1.25_f32 * story_scale) : ((1.12_f32 + rng.range(-0.06_f32, 0.10_f32)) * story_scale)
+      oh = is_front_door ? ::Math.min(2.15_f32 * story_scale, story_height - 0.45_f32) : ::Math.min(1.25_f32 * story_scale, story_height - 1.35_f32)
       y0 = is_front_door ? 0.02_f32 : 0.92_f32
       half_w = ::Math.min(ow * 0.5_f32, (len - margin * 2_f32) * 0.5_f32)
       return nil if half_w < 0.35_f32 || (y0 + oh) > story_height - 0.32_f32
