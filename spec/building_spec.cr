@@ -146,6 +146,42 @@ describe Garnet::Building do
       built.props.any? { |prop| prop.asset == "custom_beacon.glb" }.should be_true
     end
 
+    it "builds CrossGableSaddle roofs, BoulderBase foundations, porch awnings, brows, banners, and eave lanterns" do
+      theme = B::BuildingTheme.new(
+        name: "baloa_concept",
+        props: {
+          "porch:awning"  => [B::PropRule.new("awning.glb", fit_width: true, nominal_width: 2.0_f32)],
+          "dress:banner"  => [B::PropRule.new("banner.glb")],
+          "dress:lantern" => [B::PropRule.new("lantern.glb")],
+          "roof:finial"   => [B::PropRule.new("finial.glb")],
+        }
+      )
+      doc = B::BuildingDocument.new(
+        name: "ceremonial_hall",
+        seed: 99_u64,
+        base_elevation: 0.9_f32,
+        foundation: B::FoundationStyle::BoulderBase,
+        roof_style: B::RoofStyle::CrossGableSaddle,
+        porch_awning: true,
+        porch_brow: true,
+        banners: true,
+        eave_lanterns: true,
+        stories: [
+          B::StorySpec.new(rows: ["CIIIC", "CIIIC", "KPPPK"]),
+        ],
+        openings: [
+          B::OpeningSpec.new(story: 0, side: "south", along: 0.5_f32, kind: B::OpeningKind::Door, width: 1.5_f32, height: 2.2_f32),
+        ]
+      )
+      built = B::BuildingSolver.build(doc, theme, height_sampler: ->(_x : Float32, _z : Float32) { 0.0_f32 })
+      tags = built.props.map(&.tag).uniq!
+      tags.should contain("porch:awning")
+      tags.should contain("dress:banner")
+      tags.should contain("dress:lantern")
+      # CrossGableSaddle emits 4 finial sockets (2 main ridge + 2 cross-gable ridge)
+      built.props.count { |prop| prop.tag == "roof:finial" }.should eq(4)
+    end
+
     it "round-trips BuildingTheme and BuildingDocument through JSON cleanly" do
       theme = B::BuildingTheme.new(name: "baloa", cell_size: 2.2_f32, default_roof_style: B::RoofStyle::FlaredPacific)
       parsed_theme = B::BuildingTheme.from_json(theme.to_json)

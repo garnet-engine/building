@@ -30,6 +30,7 @@ module Garnet::Building
     Hip
     TieredGable
     FlaredPacific
+    CrossGableSaddle
     Conical
     FlatParapet
     Shed
@@ -40,6 +41,7 @@ module Garnet::Building
     Auto
     Plinth
     StoneBase
+    BoulderBase
     WaterStilts
   end
 

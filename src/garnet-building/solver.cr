@@ -68,13 +68,13 @@ module Garnet::Building
         all_enclosed = interior_loops + tower_loops
         footprint_loops.concat(deck_loops) if story_idx == 0
 
-        # 4. Build floor deck, porch columns/railings, and ground foundations/stilts
+        # 4. Build floor deck, porch columns/railings/awnings/brows, and ground foundations/stilts/boulders
         RoofStairBuilder.build_deck_and_foundation(
           deck_loops, all_enclosed, current_y, story_h, story_idx,
-          theme, doc, floor_builder, sockets, height_sampler, water_y
+          theme, doc, floor_builder, roof_builder, sockets, height_sampler, water_y
         )
 
-        # 5. Build walls, planar-subdivided extruded openings, jambs, sills, headers, corner posts
+        # 5. Build walls, planar-subdivided extruded openings, jambs, sills, headers, timber framing
         all_enclosed.each do |loop|
           WallBuilder.build_loop(
             loop, current_y, story_h, theme, doc,
@@ -82,29 +82,29 @@ module Garnet::Building
           )
         end
 
-        # 6. Build roof over top story, or a sweeping pagoda/veranda skirt roof over wider lower stories
+        # 6. Build roof over top story, or a sweeping veranda skirt roof over wider lower stories
         is_top_story = (story_idx == story_count - 1)
         roof_targets = deck_loops.empty? ? interior_loops : deck_loops
         if is_top_story
           roof_targets.each do |r_loop|
             RoofStairBuilder.build_roof(
               r_loop, current_y + story_h, story_idx, theme, doc,
-              roof_builder, wall_builder, sockets,
+              roof_builder, wall_builder, floor_builder, sockets,
               style_override: story_spec.roof_style
             )
           end
         else
           roof_targets.each do |r_loop|
-            RoofStairBuilder.build_skirt_roof(r_loop, current_y + story_h, theme, doc, roof_builder)
+            RoofStairBuilder.build_skirt_roof(r_loop, current_y + story_h, theme, doc, roof_builder, floor_builder)
           end
         end
 
-        # Dedicated tower loops always receive a conical or story-specified crown on the top story
+        # Dedicated tower loops always receive a conical crown on the top story
         if is_top_story && !tower_loops.empty?
           tower_loops.each do |t_loop|
             RoofStairBuilder.build_roof(
               t_loop, current_y + story_h + 0.45_f32, story_idx, theme, doc,
-              roof_builder, wall_builder, sockets,
+              roof_builder, wall_builder, floor_builder, sockets,
               style_override: RoofStyle::Conical
             )
           end

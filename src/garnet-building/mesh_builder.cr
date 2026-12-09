@@ -236,6 +236,94 @@ module Garnet::Building
       end
     end
 
+    # Adds a sculpted faceted organic boulder centered at `center` with radii `(rx, ry, rz)`
+    # and deterministic jitter for cyclopean stone / shrine foundations.
+    def add_boulder(
+      center : Garnet::Math::Vec3,
+      rx : Float32,
+      ry : Float32,
+      rz : Float32,
+      stone_splat : SplatWeights,
+      moss_splat : SplatWeights,
+      seed : UInt64,
+    ) : Nil
+      rng = DeterministicRng.new(seed)
+      sides = 7
+      rings = 3
+      ring_pts = Array(Array(Garnet::Math::Vec3)).new(rings + 2)
+      ring_splats = Array(Array(SplatWeights)).new(rings + 2)
+
+      # Bottom pole
+      ring_pts << [Garnet::Math::Vec3.new(center.x, center.y - ry * 0.85_f32, center.z)]
+      ring_splats << [moss_splat]
+
+      (1..rings).each do |ring|
+        phi = (ring.to_f32 / (rings + 1).to_f32) * ::Math::PI.to_f32 - ::Math::PI.to_f32 * 0.5_f32
+        cy = ::Math.sin(phi).to_f32
+        cr = ::Math.cos(phi).to_f32
+        pts = Array(Garnet::Math::Vec3).new(sides)
+        splats = Array(SplatWeights).new(sides)
+        sides.times do |side|
+          theta = (side.to_f32 / sides.to_f32) * 2_f32 * ::Math::PI.to_f32
+          jitter = rng.range(0.78_f32, 1.18_f32)
+          px = center.x + ::Math.cos(theta).to_f32 * cr * rx * jitter
+          py = center.y + cy * ry * rng.range(0.86_f32, 1.12_f32)
+          pz = center.z + ::Math.sin(theta).to_f32 * cr * rz * jitter
+          pts << Garnet::Math::Vec3.new(px, py, pz)
+          moss_w = cy > 0.25_f32 ? 0.55_f32 : (cy < -0.15_f32 ? 0.45_f32 : 0.15_f32)
+          splats << stone_splat.blend(moss_splat, moss_w)
+        end
+        ring_pts << pts
+        ring_splats << splats
+      end
+
+      # Top pole
+      ring_pts << [Garnet::Math::Vec3.new(center.x, center.y + ry * rng.range(0.82_f32, 1.05_f32), center.z)]
+      ring_splats << [stone_splat.blend(moss_splat, 0.72_f32)]
+
+      # Bottom cap
+      bot = ring_pts[0][0]
+      bot_c = ring_splats[0][0]
+      sides.times do |side|
+        nxt = (side + 1) % sides
+        p1, p2 = ring_pts[1][side], ring_pts[1][nxt]
+        c1, c2 = ring_splats[1][side], ring_splats[1][nxt]
+        hint = ((p1 + p2 + bot) * (1_f32 / 3_f32)) - center
+        add_tri(bot, p2, p1, {0_f32, 0_f32}, {0.5_f32, 0.5_f32}, {0_f32, 0.5_f32}, bot_c, c2, c1, hint, warp: false)
+      end
+
+      # Middle bands
+      (1...rings).each do |ring|
+        sides.times do |side|
+          nxt = (side + 1) % sides
+          a0, b0 = ring_pts[ring][side], ring_pts[ring][nxt]
+          a1, b1 = ring_pts[ring + 1][side], ring_pts[ring + 1][nxt]
+          ca0, cb0 = ring_splats[ring][side], ring_splats[ring][nxt]
+          ca1, cb1 = ring_splats[ring + 1][side], ring_splats[ring + 1][nxt]
+          hint = ((a0 + b0 + a1 + b1) * 0.25_f32) - center
+          add_quad(
+            a0, b0, b1, a1,
+            {side.to_f32 * 0.35_f32, ring.to_f32 * 0.35_f32},
+            {(side + 1).to_f32 * 0.35_f32, ring.to_f32 * 0.35_f32},
+            {(side + 1).to_f32 * 0.35_f32, (ring + 1).to_f32 * 0.35_f32},
+            {side.to_f32 * 0.35_f32, (ring + 1).to_f32 * 0.35_f32},
+            ca0, cb0, cb1, ca1, hint, warp: false
+          )
+        end
+      end
+
+      # Top cap
+      top = ring_pts[rings + 1][0]
+      top_c = ring_splats[rings + 1][0]
+      sides.times do |side|
+        nxt = (side + 1) % sides
+        p1, p2 = ring_pts[rings][side], ring_pts[rings][nxt]
+        c1, c2 = ring_splats[rings][side], ring_splats[rings][nxt]
+        hint = ((p1 + p2 + top) * (1_f32 / 3_f32)) - center
+        add_tri(p1, p2, top, {0_f32, 0_f32}, {0.5_f32, 0_f32}, {0.25_f32, 0.5_f32}, c1, c2, top_c, hint, warp: false)
+      end
+    end
+
     # Ear-clipping triangulation of an arbitrary simple 2D polygon in the XZ plane
     # at elevation `y`, facing `+Y` when `upward == true` or `-Y` when `false`.
     def add_polygon_cap(

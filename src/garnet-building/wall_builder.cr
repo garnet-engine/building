@@ -48,7 +48,7 @@ module Garnet::Building
         next if len < 0.08_f32
 
         openings = collect_openings(edge, len, story_height, doc, loop.story, rng)
-        build_wall_segment(edge, edge_idx, y_base, story_height, openings, theme, wall_mesh, trim_mesh, sockets)
+        build_wall_segment(edge, edge_idx, y_base, story_height, openings, theme, doc, wall_mesh, trim_mesh, sockets)
 
         prev_edge = edges[(edge_idx - 1) % edges.size]
         if prev_edge.tangent.cross(edge.tangent) > 0.15_f32 && !edge.curved?
@@ -213,6 +213,7 @@ module Garnet::Building
       story_height : Float32,
       openings : Array(ResolvedOpening),
       theme : BuildingTheme,
+      doc : BuildingDocument,
       wall_mesh : MeshBuilder,
       trim_mesh : MeshBuilder,
       sockets : Array(PropSocket),
@@ -226,34 +227,72 @@ module Garnet::Building
         theme.wall_thickness, theme.wall_thickness * 0.72_f32, theme
       )
 
-      up = Garnet::Math::Vec3.new(0_f32, 1_f32, 0_f32)
-      plate_splat = SplatWeights::LAYER1
-      trim_mesh.add_oriented_box(
-        wall_pt(ctx, ctx.len * 0.5_f32, 0.08_f32, -0.025_f32),
-        ctx.t3, up, ctx.n3, ctx.len + 0.06_f32, 0.16_f32, 0.11_f32,
-        plate_splat.blend(SplatWeights::LAYER3, 0.35_f32)
-      )
-      trim_mesh.add_oriented_box(
-        wall_pt(ctx, ctx.len * 0.5_f32, story_height - 0.09_f32, -0.03_f32),
-        ctx.t3, up, ctx.n3, ctx.len + 0.08_f32, 0.18_f32, 0.12_f32,
-        plate_splat
-      )
+      emit_wall_timber_frame(ctx, openings, doc, trim_mesh)
 
       cursor = 0_f32
       openings.each_with_index do |opening, op_idx|
         emit_wall_patch(ctx, wall_mesh, cursor, opening.x0, 0_f32, story_height)
         emit_wall_patch(ctx, wall_mesh, opening.x0, opening.x1, 0_f32, opening.y0)
         emit_wall_patch(ctx, wall_mesh, opening.x0, opening.x1, opening.y1, story_height)
-        emit_opening_recess_and_sockets(ctx, opening, op_idx, wall_mesh, trim_mesh, sockets)
+        emit_opening_recess_and_sockets(ctx, opening, op_idx, doc, wall_mesh, trim_mesh, sockets)
         cursor = opening.x1
       end
       emit_wall_patch(ctx, wall_mesh, cursor, ctx.len, 0_f32, story_height)
+    end
+
+    private def self.emit_wall_timber_frame(
+      ctx : WallContext,
+      openings : Array(ResolvedOpening),
+      doc : BuildingDocument,
+      trim_mesh : MeshBuilder,
+    ) : Nil
+      up = Garnet::Math::Vec3.new(0_f32, 1_f32, 0_f32)
+      timber = SplatWeights::LAYER0
+      dark_timber = SplatWeights::LAYER0.blend(SplatWeights::LAYER3, 0.30_f32)
+
+      # Heavy sill plate & top eave plate beam
+      trim_mesh.add_oriented_box(
+        wall_pt(ctx, ctx.len * 0.5_f32, 0.10_f32, -0.04_f32),
+        ctx.t3, up, ctx.n3, ctx.len + 0.08_f32, 0.20_f32, 0.14_f32, dark_timber
+      )
+      trim_mesh.add_oriented_box(
+        wall_pt(ctx, ctx.len * 0.5_f32, ctx.story_height - 0.10_f32, -0.05_f32),
+        ctx.t3, up, ctx.n3, ctx.len + 0.12_f32, 0.20_f32, 0.16_f32, timber
+      )
+      return if !doc.timber_framing? || ctx.edge.curved? || ctx.len < 1.5_f32
+
+      # Vertical post-and-beam structural timber pilasters breaking walls into framed bays
+      bays = ::Math.max(1, (ctx.len / 2.1_f32).round.to_i)
+      (1...bays).each do |bay_idx|
+        stud_u = ctx.len * (bay_idx.to_f32 / bays.to_f32)
+        next if openings.any? { |op| stud_u > op.x0 - 0.18_f32 && stud_u < op.x1 + 0.18_f32 }
+        trim_mesh.add_oriented_box(
+          wall_pt(ctx, stud_u, ctx.story_height * 0.5_f32, -0.04_f32),
+          ctx.t3, up, ctx.n3, 0.15_f32, ctx.story_height, 0.13_f32, timber
+        )
+      end
+
+      # Angled wooden knee braces tucked under top eave plate at wall ends
+      brace_h = ::Math.min(0.62_f32, ctx.story_height * 0.24_f32)
+      if ctx.len >= 2.2_f32
+        trim_mesh.add_strut(
+          wall_pt(ctx, 0.14_f32, ctx.story_height - 0.12_f32 - brace_h, -0.04_f32),
+          wall_pt(ctx, 0.14_f32 + brace_h, ctx.story_height - 0.12_f32, -0.04_f32),
+          0.11_f32, timber
+        )
+        trim_mesh.add_strut(
+          wall_pt(ctx, ctx.len - 0.14_f32, ctx.story_height - 0.12_f32 - brace_h, -0.04_f32),
+          wall_pt(ctx, ctx.len - 0.14_f32 - brace_h, ctx.story_height - 0.12_f32, -0.04_f32),
+          0.11_f32, timber
+        )
+      end
     end
 
     private def self.emit_opening_recess_and_sockets(
       ctx : WallContext,
       opening : ResolvedOpening,
       op_idx : Int32,
+      doc : BuildingDocument,
       wall_mesh : MeshBuilder,
       trim_mesh : MeshBuilder,
       sockets : Array(PropSocket),
@@ -309,13 +348,14 @@ module Garnet::Building
         )
       end
 
-      emit_opening_sockets(ctx, opening, op_idx, op_cx, op_w, op_h, sockets)
+      emit_opening_sockets(ctx, opening, op_idx, doc, op_cx, op_w, op_h, sockets)
     end
 
     private def self.emit_opening_sockets(
       ctx : WallContext,
       opening : ResolvedOpening,
       op_idx : Int32,
+      doc : BuildingDocument,
       op_cx : Float32,
       op_w : Float32,
       op_h : Float32,
@@ -365,6 +405,24 @@ module Garnet::Building
           depth: 0.35_f32,
           story: ctx.edge.story
         )
+      end
+
+      # Hanging woven ritual/guild banners flanking front doors when enabled
+      if doc.banners? && opening.kind.door? && ctx.len >= 3.0_f32
+        {-1_f32, 1_f32}.each_with_index do |side_sign, b_idx|
+          bx = (op_cx + side_sign * (op_w * 0.5_f32 + 0.65_f32)).clamp(0.45_f32, ctx.len - 0.45_f32)
+          sockets << PropSocket.new(
+            id: "s#{ctx.edge.story}_e#{ctx.edge_idx}_op#{op_idx}_banner#{b_idx}",
+            tag: "dress:banner",
+            position: wall_pt(ctx, bx, ::Math.min(ctx.story_height - 0.22_f32, opening.y1 + 0.28_f32), -0.14_f32),
+            normal: ctx.n3,
+            tangent: ctx.t3,
+            width: 0.72_f32,
+            height: 1.35_f32,
+            depth: 0.16_f32,
+            story: ctx.edge.story
+          )
+        end
       end
     end
 

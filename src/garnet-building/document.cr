@@ -122,6 +122,11 @@ module Garnet::Building
     property roof_ridge_axis : String = "auto"
     property? auto_openings : Bool = true
     property? porch_railings : Bool = true
+    property? porch_awning : Bool = false
+    property? porch_brow : Bool = false
+    property? banners : Bool = false
+    property? eave_lanterns : Bool = false
+    property? timber_framing : Bool = true
     property stories : Array(StorySpec) = [] of StorySpec
     property openings : Array(OpeningSpec) = [] of OpeningSpec
     property stairs : Array(StairSpec) = [] of StairSpec
@@ -142,6 +147,11 @@ module Garnet::Building
       @roof_ridge_axis : String = "auto",
       @auto_openings : Bool = true,
       @porch_railings : Bool = true,
+      @porch_awning : Bool = false,
+      @porch_brow : Bool = false,
+      @banners : Bool = false,
+      @eave_lanterns : Bool = false,
+      @timber_framing : Bool = true,
       @stories : Array(StorySpec) = [] of StorySpec,
       @openings : Array(OpeningSpec) = [] of OpeningSpec,
       @stairs : Array(StairSpec) = [] of StairSpec,
