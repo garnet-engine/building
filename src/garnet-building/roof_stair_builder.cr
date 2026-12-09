@@ -295,6 +295,19 @@ module Garnet::Building
         bay_len = a.distance(b)
         next if bay_len < 0.5_f32 || near_stair_entry?(mid, doc.stairs, story_index, 1.15_f32)
 
+        if bay_len < 1.45_f32
+          # Short chamfered corner bay: emit crisp matching timber top/mid rails instead of squishing a wide carved bay prop
+          in_off = edge.normal * 0.09_f32
+          {0.48_f32, 0.88_f32}.each do |rail_y|
+            floor_mesh.add_strut(
+              Garnet::Math::Vec3.new(a.x - in_off.x, y_floor + rail_y, a.z - in_off.z),
+              Garnet::Math::Vec3.new(b.x - in_off.x, y_floor + rail_y, b.z - in_off.z),
+              0.085_f32, beam_splat
+            )
+          end
+          next
+        end
+
         sockets << PropSocket.new(
           id: "s#{story_index}_l#{loop_idx}_pe#{e_idx}_rail#{bay_idx}",
           tag: "porch:railing",
