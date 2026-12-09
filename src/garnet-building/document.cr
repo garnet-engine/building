@@ -126,6 +126,10 @@ module Garnet::Building
     property? porch_brow : Bool = false
     property? banners : Bool = false
     property? eave_lanterns : Bool = false
+    property? gable_pediment : Bool = false
+    property? porch_valance : Bool = false
+    property? dyed_textiles : Bool = false
+    property? shell_garland : Bool = false
     property? timber_framing : Bool = true
     property stories : Array(StorySpec) = [] of StorySpec
     property openings : Array(OpeningSpec) = [] of OpeningSpec
@@ -151,6 +155,10 @@ module Garnet::Building
       @porch_brow : Bool = false,
       @banners : Bool = false,
       @eave_lanterns : Bool = false,
+      @gable_pediment : Bool = false,
+      @porch_valance : Bool = false,
+      @dyed_textiles : Bool = false,
+      @shell_garland : Bool = false,
       @timber_framing : Bool = true,
       @stories : Array(StorySpec) = [] of StorySpec,
       @openings : Array(OpeningSpec) = [] of OpeningSpec,

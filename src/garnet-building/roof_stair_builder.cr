@@ -361,6 +361,42 @@ module Garnet::Building
           )
         end
       end
+
+      # 5. Draped turquoise woven-cloth & carved-timber porch entrance valance
+      if doc.porch_valance?
+        v_pos = Garnet::Math::Vec3.new(mid.x + edge.normal.x * 0.08_f32, y_floor + story_height - 0.12_f32, mid.z + edge.normal.z * 0.08_f32)
+        sockets << PropSocket.new(
+          id: "s0_l#{loop_idx}_pe#{e_idx}_porch_valance",
+          tag: "porch:valance",
+          position: v_pos,
+          normal: n3, tangent: t3, width: ::Math.min(len * 0.48_f32, 2.4_f32), height: 0.95_f32, depth: 0.30_f32, story: 0
+        )
+      end
+
+      # 6. Hand-dyed woven cloth / yarn drying bundles hanging under cottage porch eaves
+      if doc.dyed_textiles?
+        {0.22_f32, 0.78_f32}.each_with_index do |frac, tx_idx|
+          pt = edge.start_pt.lerp(edge.end_pt, frac)
+          tx_pos = Garnet::Math::Vec3.new(pt.x + edge.normal.x * 0.14_f32, y_floor + story_height - 0.16_f32, pt.z + edge.normal.z * 0.14_f32)
+          sockets << PropSocket.new(
+            id: "s0_l#{loop_idx}_pe#{e_idx}_textiles#{tx_idx}",
+            tag: "dress:textiles",
+            position: tx_pos,
+            normal: n3, tangent: t3, width: 1.35_f32, height: 0.95_f32, depth: 0.28_f32, story: 0
+          )
+        end
+      end
+
+      # 7. Coastal woven-net & shell swag garland draped across front porch eave
+      if doc.shell_garland?
+        g_pos = Garnet::Math::Vec3.new(mid.x + edge.normal.x * 0.18_f32, y_floor + story_height - 0.14_f32, mid.z + edge.normal.z * 0.18_f32)
+        sockets << PropSocket.new(
+          id: "s0_l#{loop_idx}_pe#{e_idx}_shell_garland",
+          tag: "dress:garland",
+          position: g_pos,
+          normal: n3, tangent: t3, width: len * 0.82_f32, height: 0.72_f32, depth: 0.28_f32, story: 0
+        )
+      end
     end
 
     private def self.emit_porch_thatch_brow(
@@ -453,10 +489,33 @@ module Garnet::Building
       end
 
       splat = stair.style.stone? ? SplatWeights::LAYER1 : SplatWeights::LAYER0
+      emit_stair_treads(stair, dir, r3, up, f3, y_top, y_bot, steps, step_h, step_d, splat, floor_mesh)
+
+      if stair.style.grand? && theme.props.has_key?("stair:balustrade")
+        emit_stair_balustrades(stair, idx, dir, right, f3, r3, y_bot, rise, run, sockets)
+      else
+        emit_stair_stringers(stair, dir, right, y_top, y_bot, run, splat, floor_mesh)
+      end
+    end
+
+    private def self.emit_stair_treads(
+      stair : StairSpec,
+      dir : Vec2XZ,
+      r3 : Garnet::Math::Vec3,
+      up : Garnet::Math::Vec3,
+      f3 : Garnet::Math::Vec3,
+      y_top : Float32,
+      y_bot : Float32,
+      steps : Int32,
+      step_h : Float32,
+      step_d : Float32,
+      splat : SplatWeights,
+      floor_mesh : MeshBuilder,
+    ) : Nil
+      solid_base = stair.style.stone? || stair.style.grand?
       steps.times do |step_idx|
         t_y = y_top - (step_idx.to_f32 + 0.5_f32) * step_h
         t_d = (step_idx.to_f32 + 0.5_f32) * step_d
-        solid_base = stair.style.stone? || stair.style.grand?
         tread_h = solid_base ? (t_y - y_bot + step_h * 0.52_f32) : ::Math.max(0.11_f32, step_h * 0.62_f32)
         tread_cy = solid_base ? (y_bot + tread_h * 0.5_f32) : t_y
         floor_mesh.add_oriented_box(
@@ -465,8 +524,34 @@ module Garnet::Building
           splat.blend(SplatWeights::LAYER3, (step_idx.to_f32 / steps.to_f32) * 0.28_f32)
         )
       end
+    end
 
-      emit_stair_stringers(stair, dir, right, y_top, y_bot, run, splat, floor_mesh)
+    private def self.emit_stair_balustrades(
+      stair : StairSpec,
+      idx : Int32,
+      dir : Vec2XZ,
+      right : Vec2XZ,
+      f3 : Garnet::Math::Vec3,
+      r3 : Garnet::Math::Vec3,
+      y_bot : Float32,
+      rise : Float32,
+      run : Float32,
+      sockets : Array(PropSocket),
+    ) : Nil
+      {-0.5_f32, 0.5_f32}.each_with_index do |side_sign, b_idx|
+        lat = side_sign * (stair.width * 0.5_f32 + 0.12_f32)
+        mid_pos = Garnet::Math::Vec3.new(
+          stair.x + right.x * lat + dir.x * (run * 0.5_f32),
+          y_bot,
+          stair.z + right.z * lat + dir.z * (run * 0.5_f32)
+        )
+        sockets << PropSocket.new(
+          id: "stair_#{idx}_balustrade_#{b_idx}",
+          tag: "stair:balustrade",
+          position: mid_pos,
+          normal: f3, tangent: r3, width: 0.34_f32, height: rise + 0.45_f32, depth: run + 0.25_f32, story: stair.from_story
+        )
+      end
     end
 
     private def self.emit_stair_stringers(
@@ -706,7 +791,7 @@ module Garnet::Building
         SplatWeights::LAYER1
       )
       emit_gable_slopes(cross_ctx, roof_mesh, trim_mesh)
-      emit_gable_ends_and_ridge(cross_ctx, story_index + 10, roof_mesh, wall_mesh, trim_mesh, sockets)
+      emit_gable_ends_and_ridge(cross_ctx, story_index + 10, doc, roof_mesh, wall_mesh, trim_mesh, sockets)
     end
 
     private def self.build_gable_roof(
@@ -749,7 +834,7 @@ module Garnet::Building
       )
 
       emit_gable_slopes(ctx, roof_mesh, trim_mesh)
-      emit_gable_ends_and_ridge(ctx, story_index, roof_mesh, wall_mesh, trim_mesh, sockets)
+      emit_gable_ends_and_ridge(ctx, story_index, doc, roof_mesh, wall_mesh, trim_mesh, sockets)
       emit_gable_crown_tier(ctx, roof_mesh, trim_mesh) if tiered
     end
 
@@ -820,6 +905,7 @@ module Garnet::Building
     private def self.emit_gable_ends_and_ridge(
       ctx : GableContext,
       story_index : Int32,
+      doc : BuildingDocument,
       roof_mesh : MeshBuilder,
       wall_mesh : MeshBuilder,
       trim_mesh : MeshBuilder,
@@ -867,6 +953,17 @@ module Garnet::Building
           position: peak_pos, normal: end_n, tangent: tan_end,
           width: 0.9_f32, height: 1.25_f32, depth: 0.9_f32, story: story_index
         )
+
+        # Optional ornate carved triangular pediment filling the front gable (+Z)
+        if doc.gable_pediment? && end_n.z > 0.5_f32
+          ped_pos = gable_world(ctx, r_truss + 0.14_f32 * end_sign, 0_f32, ctx.y_eave + 0.06_f32)
+          sockets << PropSocket.new(
+            id: "s#{story_index}_gable_pediment_#{end_idx}",
+            tag: "roof:gable_pediment",
+            position: ped_pos, normal: end_n, tangent: tan_end,
+            width: half_wall * 1.48_f32, height: (peak_y - ctx.y_eave) * 0.88_f32, depth: 0.36_f32, story: story_index
+          )
+        end
       end
 
       # Heavy rustic timber ridge cap beam running full ridge length

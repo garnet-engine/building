@@ -150,10 +150,15 @@ describe Garnet::Building do
       theme = B::BuildingTheme.new(
         name: "baloa_concept",
         props: {
-          "porch:awning"  => [B::PropRule.new("awning.glb", fit_width: true, nominal_width: 2.0_f32)],
-          "dress:banner"  => [B::PropRule.new("banner.glb")],
-          "dress:lantern" => [B::PropRule.new("lantern.glb")],
-          "roof:finial"   => [B::PropRule.new("finial.glb")],
+          "porch:awning"        => [B::PropRule.new("awning.glb", fit_width: true, nominal_width: 2.0_f32)],
+          "dress:banner"        => [B::PropRule.new("banner.glb")],
+          "dress:lantern"       => [B::PropRule.new("lantern.glb")],
+          "roof:finial"         => [B::PropRule.new("finial.glb")],
+          "roof:gable_pediment" => [B::PropRule.new("pediment.glb", fit_width: true, nominal_width: 3.2_f32)],
+          "stair:balustrade"    => [B::PropRule.new("balustrade.glb")],
+          "porch:valance"       => [B::PropRule.new("valance.glb", fit_width: true, nominal_width: 2.1_f32)],
+          "dress:textiles"      => [B::PropRule.new("textiles.glb")],
+          "dress:garland"       => [B::PropRule.new("garland.glb", fit_width: true, nominal_width: 2.0_f32)],
         }
       )
       doc = B::BuildingDocument.new(
@@ -166,11 +171,18 @@ describe Garnet::Building do
         porch_brow: true,
         banners: true,
         eave_lanterns: true,
+        gable_pediment: true,
+        porch_valance: true,
+        dyed_textiles: true,
+        shell_garland: true,
         stories: [
           B::StorySpec.new(rows: ["CIIIC", "CIIIC", "KPPPK"]),
         ],
         openings: [
           B::OpeningSpec.new(story: 0, side: "south", along: 0.5_f32, kind: B::OpeningKind::Door, width: 1.5_f32, height: 2.2_f32),
+        ],
+        stairs: [
+          B::StairSpec.new(x: 0_f32, z: 3.2_f32, facing: "south", width: 2.4_f32, from_story: 0, style: B::StairStyle::Grand),
         ]
       )
       built = B::BuildingSolver.build(doc, theme, height_sampler: ->(_x : Float32, _z : Float32) { 0.0_f32 })
@@ -178,6 +190,12 @@ describe Garnet::Building do
       tags.should contain("porch:awning")
       tags.should contain("dress:banner")
       tags.should contain("dress:lantern")
+      tags.should contain("roof:gable_pediment")
+      tags.should contain("stair:balustrade")
+      tags.should contain("porch:valance")
+      tags.should contain("dress:textiles")
+      tags.should contain("dress:garland")
+      built.props.count { |prop| prop.tag == "stair:balustrade" }.should eq(2)
       # CrossGableSaddle emits 4 finial sockets (2 main ridge + 2 cross-gable ridge)
       built.props.count { |prop| prop.tag == "roof:finial" }.should eq(4)
     end
