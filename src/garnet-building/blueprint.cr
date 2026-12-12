@@ -179,6 +179,7 @@ module Garnet::Building
     getter wall_height : Float32?
     getter? interior : Bool = false
     getter door : DoorSpec?
+    getter open_spans : Array(Array(Float32))?
 
     def initialize(@id : String, @tile_id : String, @role : SegmentRole,
                    @position : Array(Float32) = [0_f32, 0_f32, 0_f32],
@@ -189,7 +190,8 @@ module Garnet::Building
                    @grid : Array(Int32)? = nil,
                    wall_height : Number? = nil,
                    @interior : Bool = false,
-                   @door : DoorSpec? = nil)
+                   @door : DoorSpec? = nil,
+                   @open_spans : Array(Array(Float32))? = nil)
       @yaw_deg = yaw_deg.to_f32
       @wall_height = wall_height.try(&.to_f32)
     end
@@ -395,7 +397,8 @@ module Garnet::Building
               outward_normal : Garnet::Math::Vec3? = nil,
               room_id : String? = nil, grid : Array(Int32)? = nil,
               wall_height : Number? = nil, interior : Bool = false,
-              door : DoorSpec? = nil) : self
+              door : DoorSpec? = nil,
+              open_spans : Array(Array(Float32))? = nil) : self
       final_yaw = yaw_deg ? yaw_deg.to_f32 : (facing ? facing.yaw_deg : 0_f32)
       norm = outward_normal || ((role.wall_cutaway_eligible? || role.door_leaf? || interior) ? facing.try(&.outward_normal) : nil)
       norm_arr = norm.try { |v| [v.x, v.y, v.z] }
@@ -404,7 +407,7 @@ module Garnet::Building
         yaw_deg: final_yaw, scale: scale,
         outward_normal: norm_arr, room_id: room_id, grid: grid,
         wall_height: wall_height || (role.wall? ? @height : nil),
-        interior: interior, door: door)
+        interior: interior, door: door, open_spans: open_spans)
       self
     end
 

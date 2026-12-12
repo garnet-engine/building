@@ -453,4 +453,20 @@ describe Garnet::Building do
     door_ent[Garnet::Scene::Components::Visibility].visible?.should be_true
     door_ent[Garnet::Building::Components::BuildingSegment].current_opacity.should be_close(1.0_f32, 1e-3_f32)
   end
+
+  it "round-trips open_spans on wall TilePlacement entries" do
+    builder = Garnet::Building::BlueprintBuilder.new("boathouse_open", tile_size: 2.4_f32)
+    builder.tile("wall_open", Garnet::Building::SegmentRole::Wall, "pieces/wall.glb")
+    builder.floor(0, 0.0_f32, 3.0_f32) do |floor|
+      floor.place("f0_wall_right", "wall_open", Garnet::Building::SegmentRole::Wall,
+        4.8_f32, 0_f32, 0_f32,
+        facing: Garnet::Building::Facing::East,
+        open_spans: [[-2.4_f32, 4.8_f32]])
+    end
+
+    bp = builder.build
+    roundtrip = Garnet::Building::Blueprint.from_json(bp.to_json)
+    wall = roundtrip.floors.first.tiles.first
+    wall.open_spans.should eq([[-2.4_f32, 4.8_f32]])
+  end
 end
