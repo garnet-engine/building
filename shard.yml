@@ -11,6 +11,12 @@ dependencies:
   garnet-color:
     github: garnet-engine/color
     branch: main
+  garnet-ecs:
+    github: garnet-engine/ecs
+    branch: main
   garnet-graphics:
     github: garnet-engine/graphics
+    branch: main
+  garnet-scene:
+    github: garnet-engine/scene
     branch: main
