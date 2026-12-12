@@ -21,6 +21,12 @@ by combining procedural structural shells with high-detail instanced micro-props
 - **Deterministic socketed micro-prop composition** — populates window frames,
   doors, carved railings, awnings, gable finials, pillars, and lanterns from a
   theme's weighted prop catalog with per-socket overrides.
+- **3D auto-tiled docks (`DockDocument` / `DockSolver`)** — compiles compact 2D
+  ASCII dock grids (`.dock.json`) with 4-way cardinal bitmask auto-tiling into
+  standard `garnet-building-v1` blueprints (planks oriented perpendicular to
+  pier runs, interior plaza upgrades, water-edge curbs, mooring bollards,
+  safety railings, corner posts/lanterns, beach stairs, and greedily merged
+  walkable deck & stair surfaces).
 
 ## Usage
 

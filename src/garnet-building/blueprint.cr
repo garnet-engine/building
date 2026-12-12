@@ -2,7 +2,7 @@ require "json"
 require "garnet-math"
 
 module Garnet::Building
-  # Structural role of a modular tile or segment within a building layer.
+  # Structural role of a modular tile or segment within a building or dock layer.
   enum SegmentRole
     FloorSlab
     Wall
@@ -12,6 +12,10 @@ module Garnet::Building
     Roof
     Prop
     ExteriorTrim
+    DockDeck
+    DockEdge
+    DockCorner
+    DockStairs
 
     # True when this segment participates in camera-to-occupant wall cutaway on the active floor.
     def wall_cutaway_eligible? : Bool
@@ -41,6 +45,29 @@ module Garnet::Building
       in East  then Garnet::Math::Vec3.new(1_f32, 0_f32, 0_f32)
       in North then Garnet::Math::Vec3.new(0_f32, 0_f32, -1_f32)
       in West  then Garnet::Math::Vec3.new(-1_f32, 0_f32, 0_f32)
+      end
+    end
+
+    def facing_rad : Float32
+      (yaw_deg * ::Math::PI / 180.0).to_f32
+    end
+
+    def opposite : Facing
+      case self
+      in South then North
+      in North then South
+      in East  then West
+      in West  then East
+      end
+    end
+
+    def self.parse_side?(side : String) : Facing?
+      case side.downcase
+      when "south", "s" then South
+      when "east", "e"  then East
+      when "north", "n" then North
+      when "west", "w"  then West
+      else                   nil
       end
     end
   end
