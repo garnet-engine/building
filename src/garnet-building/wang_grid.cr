@@ -122,7 +122,10 @@ module Garnet::Building
 
       return [] of BoundaryLoop if raw_edges.empty?
 
-      # Stitch directed grid edges into closed loops
+      stitch_loops(raw_edges, edge_kind)
+    end
+
+    private def stitch_loops(raw_edges : Array(RawGridEdge), edge_kind : EdgeKind) : Array(BoundaryLoop)
       by_start = Hash({Int32, Int32}, Array(Int32)).new
       raw_edges.each_with_index do |edge, idx|
         (by_start[edge.a] ||= [] of Int32) << idx

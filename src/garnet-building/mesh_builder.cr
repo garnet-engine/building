@@ -391,7 +391,7 @@ module Garnet::Building
     end
 
     def to_mesh3d? : Garnet::Graphics::Mesh3D?
-      return nil if empty?
+      return if empty?
       Garnet::Graphics::Mesh3D.new(
         Garnet::Graphics::Stream(Float32).new(@positions),
         Garnet::Graphics::Stream(UInt32).new(@indices),

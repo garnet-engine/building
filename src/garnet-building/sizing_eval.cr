@@ -179,14 +179,14 @@ module Garnet::Building
   module SizingEval
     # Reads actual local-space vertex AABB directly from a binary glTF (`.glb`) file.
     def self.read_glb_bounds(path : String) : MeshBoundsMeters?
-      return nil unless File.exists?(path)
+      return unless File.exists?(path)
       File.open(path, "rb") do |io|
         header = Bytes.new(20)
-        return nil unless io.read_fully?(header)
-        return nil unless String.new(header[0, 4]) == "glTF"
+        return unless io.read_fully?(header)
+        return unless String.new(header[0, 4]) == "glTF"
         chunk_len = IO::ByteFormat::LittleEndian.decode(UInt32, header[12, 4])
         json_bytes = Bytes.new(chunk_len)
-        return nil unless io.read_fully?(json_bytes)
+        return unless io.read_fully?(json_bytes)
         parse_gltf_bounds(JSON.parse(String.new(json_bytes)))
       end
     rescue
@@ -271,7 +271,7 @@ module Garnet::Building
     private def self.parse_gltf_bounds(gltf : JSON::Any) : MeshBoundsMeters?
       meshes = gltf["meshes"]?.try &.as_a?
       accessors = gltf["accessors"]?.try &.as_a?
-      return nil unless meshes && accessors
+      return unless meshes && accessors
 
       mins = StaticArray[Float32::INFINITY, Float32::INFINITY, Float32::INFINITY]
       maxs = StaticArray[-Float32::INFINITY, -Float32::INFINITY, -Float32::INFINITY]
@@ -296,7 +296,7 @@ module Garnet::Building
         end
       end
 
-      return nil unless found
+      return unless found
       MeshBoundsMeters.new(
         width: maxs[0] - mins[0],
         height: maxs[1] - mins[1],
@@ -311,7 +311,7 @@ module Garnet::Building
       glb_bounds : Hash(String, MeshBoundsMeters),
     ) : Float32?
       door = built.props.find { |prop| prop.tag == "opening:door" }
-      return nil unless door
+      return unless door
       gb = glb_bounds[door.asset]? || MeshBoundsMeters.new(1_f32, 2_f32, 0.3_f32)
       gb.height * door.scale.y
     end

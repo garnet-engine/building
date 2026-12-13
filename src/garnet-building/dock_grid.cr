@@ -30,7 +30,6 @@ module Garnet::Building
       when StairsEast  then Facing::East
       when StairsSouth then Facing::South
       when StairsWest  then Facing::West
-      else                  nil
       end
     end
 
