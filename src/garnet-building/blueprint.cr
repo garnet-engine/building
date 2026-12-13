@@ -67,7 +67,6 @@ module Garnet::Building
       when "east", "e"  then East
       when "north", "n" then North
       when "west", "w"  then West
-      else                   nil
       end
     end
   end
@@ -200,13 +199,19 @@ module Garnet::Building
       Garnet::Math::Vec3.new(@position[0], @position[1], @position[2])
     end
 
+    # Optional dressing. Never postpone a door, staircase or structural
+    # component, even when its placement is inside the building.
+    def furniture? : Bool
+      interior? && role.prop? && door.nil?
+    end
+
     def local_scale : Garnet::Math::Vec3
       Garnet::Math::Vec3.new(@scale[0], @scale[1], @scale[2])
     end
 
     def local_normal : Garnet::Math::Vec3?
       if n = @outward_normal
-        return nil unless n.size == 3
+        return unless n.size == 3
         v = Garnet::Math::Vec3.new(n[0], n[1], n[2])
         v.length > 1e-5_f32 ? v.normalized : nil
       end
@@ -261,7 +266,7 @@ module Garnet::Building
 
     # Returns the room ID for local XZ, if tagged on a cell.
     def room_at(x : Float32, z : Float32) : String?
-      return nil if @cells.empty? || @cell_size <= 0_f32
+      return if @cells.empty? || @cell_size <= 0_f32
       gx = ((x - @origin_x) / @cell_size).floor.to_i
       gy = ((z - @origin_z) / @cell_size).floor.to_i
       @cells.find { |cell| cell.gx == gx && cell.gy == gy }.try(&.room_id)
