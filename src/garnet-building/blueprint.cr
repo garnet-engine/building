@@ -2,7 +2,7 @@ require "json"
 require "garnet-math"
 
 module Garnet::Building
-  # Structural role of a modular tile or segment within a building layer.
+  # Structural role of a modular tile or segment within a building or dock layer.
   enum SegmentRole
     FloorSlab
     Wall
@@ -12,6 +12,10 @@ module Garnet::Building
     Roof
     Prop
     ExteriorTrim
+    DockDeck
+    DockEdge
+    DockCorner
+    DockStairs
 
     # True when this segment participates in camera-to-occupant wall cutaway on the active floor.
     def wall_cutaway_eligible? : Bool
@@ -41,6 +45,28 @@ module Garnet::Building
       in East  then Garnet::Math::Vec3.new(1_f32, 0_f32, 0_f32)
       in North then Garnet::Math::Vec3.new(0_f32, 0_f32, -1_f32)
       in West  then Garnet::Math::Vec3.new(-1_f32, 0_f32, 0_f32)
+      end
+    end
+
+    def facing_rad : Float32
+      (yaw_deg * ::Math::PI / 180.0).to_f32
+    end
+
+    def opposite : Facing
+      case self
+      in South then North
+      in North then South
+      in East  then West
+      in West  then East
+      end
+    end
+
+    def self.parse_side?(side : String) : Facing?
+      case side.downcase
+      when "south", "s" then South
+      when "east", "e"  then East
+      when "north", "n" then North
+      when "west", "w"  then West
       end
     end
   end
@@ -152,6 +178,7 @@ module Garnet::Building
     getter wall_height : Float32?
     getter? interior : Bool = false
     getter door : DoorSpec?
+    getter open_spans : Array(Array(Float32))?
 
     def initialize(@id : String, @tile_id : String, @role : SegmentRole,
                    @position : Array(Float32) = [0_f32, 0_f32, 0_f32],
@@ -162,7 +189,8 @@ module Garnet::Building
                    @grid : Array(Int32)? = nil,
                    wall_height : Number? = nil,
                    @interior : Bool = false,
-                   @door : DoorSpec? = nil)
+                   @door : DoorSpec? = nil,
+                   @open_spans : Array(Array(Float32))? = nil)
       @yaw_deg = yaw_deg.to_f32
       @wall_height = wall_height.try(&.to_f32)
     end
@@ -171,13 +199,19 @@ module Garnet::Building
       Garnet::Math::Vec3.new(@position[0], @position[1], @position[2])
     end
 
+    # Optional dressing. Never postpone a door, staircase or structural
+    # component, even when its placement is inside the building.
+    def furniture? : Bool
+      interior? && role.prop? && door.nil?
+    end
+
     def local_scale : Garnet::Math::Vec3
       Garnet::Math::Vec3.new(@scale[0], @scale[1], @scale[2])
     end
 
     def local_normal : Garnet::Math::Vec3?
       if n = @outward_normal
-        return nil unless n.size == 3
+        return unless n.size == 3
         v = Garnet::Math::Vec3.new(n[0], n[1], n[2])
         v.length > 1e-5_f32 ? v.normalized : nil
       end
@@ -232,7 +266,7 @@ module Garnet::Building
 
     # Returns the room ID for local XZ, if tagged on a cell.
     def room_at(x : Float32, z : Float32) : String?
-      return nil if @cells.empty? || @cell_size <= 0_f32
+      return if @cells.empty? || @cell_size <= 0_f32
       gx = ((x - @origin_x) / @cell_size).floor.to_i
       gy = ((z - @origin_z) / @cell_size).floor.to_i
       @cells.find { |cell| cell.gx == gx && cell.gy == gy }.try(&.room_id)
@@ -368,7 +402,8 @@ module Garnet::Building
               outward_normal : Garnet::Math::Vec3? = nil,
               room_id : String? = nil, grid : Array(Int32)? = nil,
               wall_height : Number? = nil, interior : Bool = false,
-              door : DoorSpec? = nil) : self
+              door : DoorSpec? = nil,
+              open_spans : Array(Array(Float32))? = nil) : self
       final_yaw = yaw_deg ? yaw_deg.to_f32 : (facing ? facing.yaw_deg : 0_f32)
       norm = outward_normal || ((role.wall_cutaway_eligible? || role.door_leaf? || interior) ? facing.try(&.outward_normal) : nil)
       norm_arr = norm.try { |v| [v.x, v.y, v.z] }
@@ -377,7 +412,7 @@ module Garnet::Building
         yaw_deg: final_yaw, scale: scale,
         outward_normal: norm_arr, room_id: room_id, grid: grid,
         wall_height: wall_height || (role.wall? ? @height : nil),
-        interior: interior, door: door)
+        interior: interior, door: door, open_spans: open_spans)
       self
     end
 

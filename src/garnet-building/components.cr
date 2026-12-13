@@ -83,12 +83,14 @@ module Garnet::Building
       getter floor_entities : Array(Garnet::Entity)
       getter roof_entity : Garnet::Entity?
       getter door_entities : Hash(String, Garnet::Entity)
+      getter? furnished : Bool
 
       def initialize(@blueprint : Blueprint,
                      @floor_entities : Array(Garnet::Entity) = [] of Garnet::Entity,
                      @roof_entity : Garnet::Entity? = nil,
                      @door_entities : Hash(String, Garnet::Entity) = {} of String => Garnet::Entity,
-                     @active_floor : Int32? = nil)
+                     @active_floor : Int32? = nil,
+                     @furnished : Bool = true)
       end
 
       def occupied? : Bool
@@ -100,7 +102,11 @@ module Garnet::Building
       end
 
       def with_active_floor(floor : Int32?) : self
-        self.class.new(@blueprint, @floor_entities, @roof_entity, @door_entities, floor)
+        self.class.new(@blueprint, @floor_entities, @roof_entity, @door_entities, floor, @furnished)
+      end
+
+      def with_furniture(present : Bool) : self
+        self.class.new(@blueprint, @floor_entities, @roof_entity, @door_entities, @active_floor, present)
       end
     end
 
@@ -239,7 +245,7 @@ module Garnet::Building
 
       # Returns an updated copy commanded to open, or `nil` if locked.
       def opened? : self?
-        return nil if @locked
+        return if @locked
         next_state = (@current_angle - @open_angle_rad).abs < 1e-4_f32 ? DoorState::Open : DoorState::Opening
         with_motion(@current_angle, @open_angle_rad, next_state)
       end

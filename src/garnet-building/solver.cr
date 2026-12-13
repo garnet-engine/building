@@ -183,11 +183,11 @@ module Garnet::Building
       override_asset = doc.prop_overrides[socket.id]? || socket.preferred_asset
       rules = theme.props[socket.tag]?
       if override_asset
-        return nil if override_asset.empty?
+        return if override_asset.empty?
         matched = rules.try &.find { |entry| entry.asset == override_asset }
         return matched || PropRule.new(override_asset)
       end
-      return nil if rules.nil? || rules.empty?
+      return if rules.nil? || rules.empty?
       pick_weighted_rule(rules, rng)
     end
 

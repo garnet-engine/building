@@ -63,6 +63,43 @@ private def sample_l_shaped_blueprint : Garnet::Building::Blueprint
 end
 
 describe Garnet::Building do
+  it "streams interior props independently of the shell, doors and outdoor props" do
+    world = Garnet::World.new
+    plan = Garnet::Building::BlueprintBuilder.new("inn")
+    plan.tile("sign", :prop, "sign.glb")
+    plan.tile("stool", :prop, "stool.glb")
+    plan.floor(1, 3, 3) do |floor|
+      floor.place("street", "sign", :prop, 2, 5, 1)
+      floor.place("seat", "stool", :prop, 0, 3.2, 2, interior: true, yaw_deg: 90)
+      floor.place("bar", "stool", :prop, 0, 3.2, 3, interior: true)
+    end
+    loaded = [] of String
+    tile = Garnet::Building::TileAsset.new([dummy_draw])
+    root = Garnet::Building.spawn(world, plan.build, defer_interior_props: true) do |piece|
+      loaded << piece.id
+      tile
+    end
+    loaded.should eq(["sign"])
+    floor = root[Garnet::Building::Components::Building].floor_entities.first
+    sign = floor.children.first
+    2.times do
+      Garnet::Building.furnish(world, root) do |piece|
+        loaded << piece.id
+        tile
+      end
+    end
+    loaded.should eq(["sign", "stool"])
+    floor.children.size.should eq(3)
+    seat = floor.children.last
+    seat[Garnet::Scene::Components::Transform3D].position.y.should be_close(0.2, 0.001)
+    seat[Garnet::Building::Components::BuildingSegment].interior?.should be_true
+    Garnet::Building.unfurnish(world, root)
+    seat.dead?.should be_true
+    floor.children.to_a.should eq([sign])
+    Garnet::Building.furnish(world, root) { |_| tile }
+    floor.children.size.should eq(3)
+  end
+
   it "serializes and queries variably shaped L-footprint blueprints cleanly" do
     bp = sample_l_shaped_blueprint
     roundtrip = Garnet::Building::Blueprint.from_json(bp.to_json)
@@ -452,5 +489,21 @@ describe Garnet::Building do
     plugin.step(world, 0.5_f32)
     door_ent[Garnet::Scene::Components::Visibility].visible?.should be_true
     door_ent[Garnet::Building::Components::BuildingSegment].current_opacity.should be_close(1.0_f32, 1e-3_f32)
+  end
+
+  it "round-trips open_spans on wall TilePlacement entries" do
+    builder = Garnet::Building::BlueprintBuilder.new("boathouse_open", tile_size: 2.4_f32)
+    builder.tile("wall_open", Garnet::Building::SegmentRole::Wall, "pieces/wall.glb")
+    builder.floor(0, 0.0_f32, 3.0_f32) do |floor|
+      floor.place("f0_wall_right", "wall_open", Garnet::Building::SegmentRole::Wall,
+        4.8_f32, 0_f32, 0_f32,
+        facing: Garnet::Building::Facing::East,
+        open_spans: [[-2.4_f32, 4.8_f32]])
+    end
+
+    bp = builder.build
+    roundtrip = Garnet::Building::Blueprint.from_json(bp.to_json)
+    wall = roundtrip.floors.first.tiles.first
+    wall.open_spans.should eq([[-2.4_f32, 4.8_f32]])
   end
 end

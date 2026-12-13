@@ -138,7 +138,7 @@ module Garnet::Building
       oh = is_front_door ? ::Math.min(2.15_f32 * story_scale, story_height - 0.45_f32) : ::Math.min(1.25_f32 * story_scale, story_height - 1.35_f32)
       y0 = is_front_door ? 0.02_f32 : 0.92_f32
       half_w = ::Math.min(ow * 0.5_f32, (len - margin * 2_f32) * 0.5_f32)
-      return nil if half_w < 0.35_f32 || (y0 + oh) > story_height - 0.32_f32
+      return if half_w < 0.35_f32 || (y0 + oh) > story_height - 0.32_f32
       ResolvedOpening.new(cx - half_w, cx + half_w, y0, y0 + oh, kind, is_front_door, is_front_door, 6, nil)
     end
 
