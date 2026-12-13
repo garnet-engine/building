@@ -191,6 +191,39 @@ describe Garnet::Building do
     south[Garnet::Scene::Components::Visibility].visible?.should be_true
   end
 
+  it "uses the active screen camera for cutaways even with an earlier camera facing the other way" do
+    world = Garnet::World.new
+    plugin = Garnet::Building::Plugin.new
+    world.add_plugin(plugin)
+    draw = dummy_draw(Garnet::Color::WHITE)
+    cutaway = Garnet::Building::Components::BuildingCutaway.new(
+      wall_mode: Garnet::Building::CutawayMode::CompleteFade,
+      fade_speed: 10_f32,
+    )
+    root = Garnet::Building.spawn(world, sample_l_shaped_blueprint, cutaway: cutaway) do |_tile|
+      Garnet::Building::TileAsset.new([draw])
+    end
+    world.spawn(Garnet::Building::Components::CutawayTarget.new,
+      Garnet::Scene::Components::Transform3D.new(1_f32, 0.5_f32, 1_f32))
+    camera = Garnet::Scene::Components::Camera3D.perspective(0.9_f32)
+    world.spawn(camera, Garnet::Scene::Components::Transform3D.new(-10_f32, 8_f32, -12_f32))
+    screen = world.spawn(camera, Garnet::Scene::Components::Transform3D.new(10_f32, 8_f32, 12_f32),
+      Garnet::Scene::Components::ScreenCamera3D.new)
+    floor = root[Garnet::Building::Components::Building].floor_entities.first
+    south = find_wall(floor, Garnet::Math::Vec3.new(0_f32, 0_f32, 1_f32))
+    north = find_wall(floor, Garnet::Math::Vec3.new(0_f32, 0_f32, -1_f32))
+
+    plugin.step(world, 0.2_f32)
+    south[Garnet::Scene::Components::Visibility].visible?.should be_false
+    north[Garnet::Scene::Components::Visibility].visible?.should be_true
+    screen << Garnet::Scene::Components::ScreenCamera3D.new(active: false)
+    plugin.step(world, 0.2_f32)
+    south[Garnet::Scene::Components::Visibility].visible?.should be_true
+    north[Garnet::Scene::Components::Visibility].visible?.should be_false
+  ensure
+    world.try &.close
+  end
+
   it "supports Partial cutaway mode with stub swaps and scale-Y fallback, switchable at runtime" do
     world = Garnet::World.new
     plugin = Garnet::Building::Plugin.new

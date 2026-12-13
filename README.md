@@ -48,6 +48,25 @@ built = Garnet::Building::BuildingSolver.build(
 # `built.props` lists every socket-snapped micro-prop transform & asset path.
 ```
 
+## Enterable tile buildings
+
+Lapidary kits provide a `building_blueprint.json` in the
+`garnet-building-v1` format and modular GLB files in `pieces/`. Load the
+document with `Garnet::Building::Blueprint.from_json`. Each floor can have
+a different footprint, including a courtyard, L-shaped wing or tower.
+Use `Garnet::Building.spawn` with a tile loader that returns a `TileAsset`
+for each definition, including its optional low wall mesh.
+
+Attach `Components::CutawayTarget` to the occupant and select a
+`Components::BuildingCutaway` on each building. `CutawayMode::CompleteFade`
+fades roofs, upper floors and walls between the active camera and the
+occupant. `CutawayMode::Partial` leaves a low wall in view, using the stub
+mesh when present and scaling the full wall otherwise. A screen camera
+takes precedence over a camera without a viewport.
+
+Use `Components::BuildingDoor.open!`, `.close!` or `.toggle!` with a
+door entity to rotate it about its jamb. A locked door refuses to open.
+
 ## Streaming rooms
 
 A large settlement can load its facades, doors, floors and outdoor props
